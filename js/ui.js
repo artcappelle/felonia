@@ -38,6 +38,23 @@ function fiche(id) {
   <tr><td>Voisins</td><td class="n" style="white-space:normal">${[...ADJ[id]].map(n => esc(PROV[n].n)).join(", ")}</td></tr></table></div>`;
 }
 
+export function selBlock(ui) {
+  const S = G.S, sel = ui.selU && S.units.find(u => u.id === ui.selU);
+  let h = "";
+  if (sel) {
+    const L = sel.at, sups = [];
+    [...ADJ[L]].forEach(n => { const v = unitAt(n); if (v) sups.push(`<button data-sup="${v.id}|">Aider l'armée de ${esc(PROV[n].n)} à tenir (+1 en défense)</button>`); });
+    unitsOf(S.me).forEach(v => { if (v === sel) return; [...ADJ[v.at]].forEach(n => { if (n !== L && ADJ[L].has(n)) sups.push(`<button data-sup="${v.id}|${n}">Aider ${esc(PROV[v.at].n)} → ${esc(PROV[n].n)} (+1 en attaque)</button>`); }); });
+    h += `<div class="sel"><p><strong>Votre armée à ${esc(PROV[L].n)}</strong> · ordre actuel : ${esc(orderText(S.orders[sel.id]))}</p>
+    <p class="label">1. Se déplacer ou attaquer</p><p class="note">Touchez une province en surbrillance sur la carte, ou choisissez ici :</p>
+    <div class="opts">${[...ADJ[L]].map(n => `<button data-move="${n}">${esc(moveLabel(n))}</button>`).join("")}</div>
+    <p class="label">2. Tenir</p><p class="note">L'armée reste et défend sa province avec une force de 1, plus ses soutiens.</p><div class="opts"><button data-hold="1">Tenir ${esc(PROV[L].n)}</button></div>
+    <p class="label">3. Soutenir</p><p class="note">L'armée ne bouge pas mais ajoute +1 à une armée voisine. Le soutien est annulé si cette armée est attaquée.</p><div class="opts">${sups.join("") || "<span class='note'>Aucun soutien possible d'ici.</span>"}</div>
+    <p style="margin-top:10px"><button data-desel="1">Fermer</button></p></div>`;
+  } else if (ui.selP) h += fiche(ui.selP).replace(/<\/div>$/, `<p style="margin-top:10px"><button data-desel="1">Fermer</button></p></div>`);
+  return h;
+}
+
 export function paneOrdres(ui) {
   const S = G.S; let h = "";
   if (S.last?.length) h += `<div class="news">${S.last.map(l => `<p>${esc(l)}</p>`).join("")}</div>`;
@@ -49,18 +66,8 @@ export function paneOrdres(ui) {
     const R = S.res[S.me], spots = buildSpots(S.me), poor = R.c < COST.unit.c || R.a < COST.unit.a;
     h += `<div class="sel"><p><strong>Levée de troupes</strong> : ${S.builds} armée(s) possible(s). Coût : ${COST.unit.c} charbon et ${COST.unit.a} argent.</p><div class="opts">${spots.map(i => `<button data-build="${i}" ${poor ? "disabled" : ""}>Lever une armée à ${esc(PROV[i].n)}</button>`).join("") || "<span class='note'>Aucune ville clé libre où lever des troupes.</span>"}</div></div>`;
   }
-  const sel = ui.selU && S.units.find(u => u.id === ui.selU);
-  if (sel) {
-    const L = sel.at, sups = [];
-    [...ADJ[L]].forEach(n => { const v = unitAt(n); if (v) sups.push(`<button data-sup="${v.id}|">Aider l'armée de ${esc(PROV[n].n)} à tenir (+1 en défense)</button>`); });
-    unitsOf(S.me).forEach(v => { if (v === sel) return; [...ADJ[v.at]].forEach(n => { if (n !== L && ADJ[L].has(n)) sups.push(`<button data-sup="${v.id}|${n}">Aider ${esc(PROV[v.at].n)} → ${esc(PROV[n].n)} (+1 en attaque)</button>`); }); });
-    h += `<div class="sel"><p><strong>Votre armée à ${esc(PROV[L].n)}</strong> · ordre actuel : ${esc(orderText(S.orders[sel.id]))}</p>
-    <p class="label">1. Se déplacer ou attaquer</p><p class="note">Touchez une province en surbrillance sur la carte, ou choisissez ici :</p>
-    <div class="opts">${[...ADJ[L]].map(n => `<button data-move="${n}">${esc(moveLabel(n))}</button>`).join("")}</div>
-    <p class="label">2. Tenir</p><p class="note">L'armée reste et défend sa province avec une force de 1, plus ses soutiens.</p><div class="opts"><button data-hold="1">Tenir ${esc(PROV[L].n)}</button></div>
-    <p class="label">3. Soutenir</p><p class="note">L'armée ne bouge pas mais ajoute +1 à une armée voisine. Le soutien est annulé si cette armée est attaquée.</p><div class="opts">${sups.join("") || "<span class='note'>Aucun soutien possible d'ici.</span>"}</div>
-    <p style="margin-top:10px"><button data-desel="1">Fermer</button></p></div>`;
-  } else if (ui.selP) h += fiche(ui.selP);
+  const sb = ui.narrow ? "" : selBlock(ui);
+  if (sb) h += sb;
   else {
     const n = unitsOf(S.me).length, g = Object.keys(S.orders).length;
     h += `<div class="sel"><p><strong>Votre tour, en trois étapes</strong></p><ol style="margin:0;padding-left:20px"><li>Touchez une de vos armées (cercle ${dot(S.me)} marqué A) sur la carte ou dans la liste ci-dessous.</li><li>Choisissez son ordre : se déplacer, tenir ou soutenir.</li><li>Quand c'est fini, touchez <strong>Valider le tour</strong> en bas. Une confirmation récapitule vos ordres.</li></ol><p class="note" style="margin-top:8px">${g} ordre(s) donné(s) sur ${n}. Une armée sans ordre tient sa position. Touchez une autre province pour voir sa fiche.</p></div>`;

@@ -40,6 +40,9 @@ function render() {
     .map(([k, v]) => `<span>${k} <b>${v}</b></span>`).join("");
   drawMap($("map"), ui);
   for (const t in PANES) $("t-" + t).setAttribute("aria-selected", t === ui.tab);
+  ui.narrow = matchMedia("(max-width: 1099px)").matches;
+  const sheet = $("sheet"), sb = ui.narrow ? UI.selBlock(ui) : "";
+  sheet.hidden = !sb; if (sb) { sheet.innerHTML = sb; sheet.scrollTop = 0; }
   $("pane").innerHTML = (ui.flash ? `<div class="intel"><strong>${esc(ui.flash)}</strong></div>` : "") + PANES[ui.tab](ui);
   const n = unitsOf(S.me).length, g = Object.keys(S.orders).length;
   $("barinfo").textContent = `${g} ordre(s) sur ${n} · les autres tiennent`;
@@ -53,6 +56,23 @@ function giveMove(sel, to) {
   ui.flash = `Ordre noté : ${PROV[sel.at].n} ${UI.orderText(G.S.orders[sel.id])}. Donnez les autres ordres puis touchez « Valider le tour ».`;
   ui.selU = null;
 }
+/** Fait défiler la carte pour centrer une province. */
+function centerOn(loc) {
+  const wrap = document.querySelector(".mapwrap"), svg = $("map"), P = PROV[loc]; if (!P) return;
+  const k = svg.clientWidth / MAP.W, sheet = $("sheet");
+  let visH = wrap.clientHeight;
+  if (!sheet.hidden) visH = Math.max(120, Math.min(visH, sheet.getBoundingClientRect().top - wrap.getBoundingClientRect().top));
+  wrap.scrollLeft = Math.max(0, P.x * k - wrap.clientWidth / 2);
+  wrap.scrollTop = Math.max(0, P.y * k - visH / 2);
+}
+/** Sur téléphone, garde l'armée sélectionnée visible au-dessus du panneau d'actions. */
+function focusSel() {
+  if (!ui.narrow) return;
+  const loc = ui.selU ? G.S.units.find(u => u.id === ui.selU)?.at : ui.selP;
+  if (!loc) return;
+  window.scrollTo?.(0, 0); centerOn(loc);
+}
+const capital = () => Object.values(PROV).find(P => P.home === G.S.me && P.sc)?.id;
 const ask = (kind, arg, run) => { ui.confirm = { ...UI.CONFIRM[kind](arg), run }; render(); };
 
 $("map").addEventListener("click", e => {
@@ -64,14 +84,14 @@ $("map").addEventListener("click", e => {
   if (sel && loc !== sel.at && ADJ[sel.at].has(loc)) { giveMove(sel, loc); render(); return; }
   const u = unitAt(loc); ui.tab = "ordres";
   if (u && u.p === S.me) { ui.selU = u.id; ui.selP = null; } else { ui.selU = null; ui.selP = loc; }
-  render();
+  render(); focusSel();
 });
 
 document.addEventListener("click", e => {
   const b = e.target.closest("button,li[data-pick]"); if (!b) return;
   const d = b.dataset, S = G.S;
   if (d.opt) { const [k, v] = d.opt.split(":"); ui.opt[k] = k === "end" ? +v : v; render(); return; }
-  if (d.start) { E.newGame(d.start, ui.opt); Object.assign(ui, { tab: "ordres", selU: null, selP: null, overlay: null }); render(); return; }
+  if (d.start) { E.newGame(d.start, ui.opt); Object.assign(ui, { tab: "ordres", selU: null, selP: null, overlay: null }); render(); centerOn(capital()); return; }
   if (d.rules) { ui.overlay = "rules"; render(); return; }
   if (d.close) { ui.overlay = null; render(); return; }
   if (d.new) { try { localStorage.removeItem(SAVE_KEY); } catch (e) { /* rien */ } G.S = null; ui.overlay = null; render(); return; }
@@ -85,8 +105,8 @@ document.addEventListener("click", e => {
   if (d.closereport) { E.closeReport(); render(); return; }
   if (b.getAttribute("role") === "tab") { ui.tab = b.id.slice(2); ui.flash = ""; render(); return; }
   ui.flash = "";
-  if (d.pick) { ui.selU = +d.pick; ui.selP = null; }
-  else if (d.desel) { ui.selU = null; }
+  if (d.pick) { ui.selU = +d.pick; ui.selP = null; render(); if (ui.narrow) focusSel(); else centerOn(S.units.find(u => u.id === ui.selU)?.at); return; }
+  else if (d.desel) { ui.selU = null; ui.selP = null; }
   else if (d.ch) E.choose(d.ch);
   else if (d.move && ui.selU) giveMove(S.units.find(u => u.id === ui.selU), d.move);
   else if (d.hold && ui.selU) { E.setOrder(ui.selU, { t: "h" }); ui.flash = `Ordre noté : ${PROV[S.units.find(u => u.id === ui.selU).at].n} tient la position.`; ui.selU = null; }
@@ -117,6 +137,8 @@ function boot() {
   try { E.load(JSON.parse(localStorage.getItem(SAVE_KEY) || "null")); } catch (e) { /* sauvegarde illisible */ }
   if (G.S?.over) G.S = null;
   render();
+  if (G.S) centerOn(capital());
+  addEventListener("resize", () => { if (G.S && matchMedia("(max-width: 1099px)").matches !== ui.narrow) render(); });
   if ("serviceWorker" in navigator && location.protocol === "https:" && location.hostname.endsWith("github.io")) {
     navigator.serviceWorker.register("sw.js").catch(() => {});
   }

@@ -37,7 +37,7 @@ export function drawMap(svg, ui) {
   PIDS.forEach(id => { const P = PROV[id]; h += `<text x="${P.x}" y="${P.y - 14}" text-anchor="middle" style="${P.sc ? "" : "font-weight:500;opacity:.85"}">${P.sc ? "● " : ""}${esc(ui.full ? P.n : id)}</text>`; });
   S.units.forEach(u => {
     const P = PROV[u.at], on = u.id === ui.selU;
-    h += `<g data-u="${u.id}"><circle cx="${P.x}" cy="${P.y}" r="${on ? 12 : 9}" fill="${PW[u.p].c}" stroke="${on ? WAX : "#fff"}" stroke-width="${on ? 4 : 2}"/><text class="ut" x="${P.x}" y="${P.y + 3.5}" text-anchor="middle">A</text></g>`;
+    h += `<g data-u="${u.id}"><circle cx="${P.x}" cy="${P.y}" r="20" fill="transparent"/><circle cx="${P.x}" cy="${P.y}" r="${on ? 12 : 9}" fill="${PW[u.p].c}" stroke="${on ? WAX : "#fff"}" stroke-width="${on ? 4 : 2}"/><text class="ut" x="${P.x}" y="${P.y + 3.5}" text-anchor="middle">A</text></g>`;
   });
   svg.innerHTML = h;
 }

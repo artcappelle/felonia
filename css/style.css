@@ -4,9 +4,9 @@
    COLOUR blanc ou nuit, mer vert-de-gris, terres sable, rouge cire pour l'action
    TYPE   Cinzel (gravure des traités) + Inter, mers en italique Spectral
    LAYOUT carte en haut pleine largeur, onglets dessous ; à côté sur grand écran */
-:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0d1416);--ink:light-dark(#152021,#e7eeed);--mute:light-dark(#5d6b6c,#9aaaab);--line:light-dark(#d9e1e1,#24302f);--sea:light-dark(#b9d6d6,#16302f);--seaink:light-dark(#3f6f6f,#7fb0ae);--land:light-dark(#ece3cf,#3a3a31);--fill:light-dark(#d6cfbd,#26271f);--wax:#a3192b;--panel:light-dark(#f6f8f8,#131c1d)}
-:root[data-theme=light]{color-scheme:light}
-:root[data-theme=dark]{color-scheme:dark}
+:root{color-scheme:light;--bg:#ffffff;--ink:#152021;--mute:#5d6b6c;--line:#d9e1e1;--sea:#b9d6d6;--seaink:#3f6f6f;--land:#ece3cf;--fill:#d6cfbd;--panel:#f6f8f8;--wax:#a3192b}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#0d1416;--ink:#e7eeed;--mute:#9aaaab;--line:#24302f;--sea:#16302f;--seaink:#7fb0ae;--land:#3a3a31;--fill:#26271f;--panel:#131c1d}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#0d1416;--ink:#e7eeed;--mute:#9aaaab;--line:#24302f;--sea:#16302f;--seaink:#7fb0ae;--land:#3a3a31;--fill:#26271f;--panel:#131c1d}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0}
 body{background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
@@ -107,3 +107,8 @@ td.n,th.n{text-align:right;white-space:nowrap}
 .rep li.ko span{color:var(--wax)}
 .ov .dilemma .opts{flex-direction:column}
 .sel .label{margin:12px 0 2px}
+#sheet{position:fixed;left:0;right:0;bottom:64px;max-height:40vh;overflow:auto;background:var(--bg);border-top:3px solid var(--wax);box-shadow:0 -6px 18px rgba(0,0,0,.18);z-index:6;padding:12px 16px 16px}
+#sheet .sel{border:0;padding:0;background:none;margin:0}
+@media(min-width:1100px){#sheet{display:none}}
+@media(max-width:1099px){.mapwrap{max-height:62vh}}
+@media(max-width:600px){.res{font-size:13px;gap:2px 10px}header{padding:8px 12px;gap:4px 12px}.menu-btn{min-height:34px}}
