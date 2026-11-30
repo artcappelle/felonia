@@ -11,8 +11,9 @@ const js = out.outputFiles[0].text.replace(/<\/script/g, "<\\/script");
 const css = fs.readFileSync(path.join(ROOT, "css/style.css"), "utf8");
 let html = fs.readFileSync(path.join(ROOT, "index.html"), "utf8")
   .replace(/<link rel="manifest"[^>]*>\n/, "").replace(/<link rel="(icon|apple-touch-icon)"[^>]*>\n/g, "")
-  .replace('<link rel="stylesheet" href="css/style.css">', `<style>\n${css}</style>`)
-  .replace('<script type="module" src="js/main.js"></script>', `<script>\n${js}</script>`);
+  // Fonctions de remplacement : le code minifié contient des « $& » qu'un remplacement texte interpréterait.
+  .replace('<link rel="stylesheet" href="css/style.css">', () => `<style>\n${css}</style>`)
+  .replace('<script type="module" src="js/main.js"></script>', () => `<script>\n${js}</script>`);
 fs.mkdirSync(path.join(ROOT, "dist"), { recursive: true });
 fs.writeFileSync(path.join(ROOT, "dist/felonia.html"), html);
 console.log(`dist/felonia.html : ${(html.length / 1024).toFixed(0)} Ko`);
