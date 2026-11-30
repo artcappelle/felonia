@@ -1,0 +1,19 @@
+{
+  "name": "felonia",
+  "version": "0.4.0",
+  "private": true,
+  "description": "Félonia 1901 : jeu de grande stratégie diplomatique dans l'Europe de 1901.",
+  "type": "module",
+  "scripts": {
+    "start": "npx --yes serve .",
+    "test": "node tools/simulate.mjs 60",
+    "build:map": "node tools/build-map.mjs",
+    "build:single": "node tools/bundle.mjs"
+  },
+  "devDependencies": {
+    "d3-delaunay": "^6.0.4",
+    "d3-geo": "^3.1.1",
+    "esbuild": "^0.24.0",
+    "polygon-clipping": "^0.15.7"
+  }
+}

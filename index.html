@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Félonia 1901</title>
+<meta name="description" content="Jeu de grande stratégie : l'Europe de 1901, sept puissances, des pactes et des trahisons.">
+<meta name="theme-color" content="#a3192b">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="assets/icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Inter:wght@400;500;600&family=Spectral:ital@1&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<header>
+  <h1>Félonia</h1>
+  <span class="when" id="when"></span>
+  <span class="chip" id="me"></span>
+  <div class="res" id="res"></div>
+  <button class="menu-btn" id="menu">Menu</button>
+</header>
+<main>
+  <div class="mapbox">
+    <div class="mapctl">
+      <button class="sq" id="zout" aria-label="Dézoomer">−</button>
+      <button class="sq" id="zin" aria-label="Zoomer">+</button>
+      <button id="names">Noms complets</button>
+    </div>
+    <div class="mapwrap"><svg id="map" role="img" aria-label="Carte de l'Europe en 1901"></svg></div>
+  </div>
+  <div class="side">
+    <div class="tabs" role="tablist">
+      <button role="tab" id="t-ordres" aria-selected="true">Ordres</button>
+      <button role="tab" id="t-eco" aria-selected="false">Économie</button>
+      <button role="tab" id="t-etat" aria-selected="false">Lois et sciences</button>
+      <button role="tab" id="t-diplo" aria-selected="false">Diplomatie</button>
+      <button role="tab" id="t-gazette" aria-selected="false">Gazette</button>
+      <button role="tab" id="t-europe" aria-selected="false">Europe</button>
+    </div>
+    <div class="pane" id="pane"></div>
+  </div>
+</main>
+<div class="bar"><span id="barinfo"></span><button class="wax" id="go">Valider le tour</button></div>
+<div class="ov" id="ov" hidden></div>
+<noscript><p style="padding:20px">Félonia a besoin de JavaScript pour fonctionner.</p></noscript>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

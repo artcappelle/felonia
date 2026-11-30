@@ -1,0 +1,101 @@
+/* VOICE  jeu : une table d'état-major de 1901, sobre et tendue
+   IDEA   l'atlas des chancelleries, scellé à la cire rouge
+   PICTURE la carte de l'Europe de 1900, provinces aux couleurs des puissances, armées posées dessus
+   COLOUR blanc ou nuit, mer vert-de-gris, terres sable, rouge cire pour l'action
+   TYPE   Cinzel (gravure des traités) + Inter, mers en italique Spectral
+   LAYOUT carte en haut pleine largeur, onglets dessous ; à côté sur grand écran */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0d1416);--ink:light-dark(#152021,#e7eeed);--mute:light-dark(#5d6b6c,#9aaaab);--line:light-dark(#d9e1e1,#24302f);--sea:light-dark(#b9d6d6,#16302f);--seaink:light-dark(#3f6f6f,#7fb0ae);--land:light-dark(#ece3cf,#3a3a31);--fill:light-dark(#d6cfbd,#26271f);--wax:#a3192b;--panel:light-dark(#f6f8f8,#131c1d)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+button{font:inherit;color:inherit;cursor:pointer;border-radius:8px;border:1px solid var(--line);background:var(--bg);padding:10px 14px;min-height:44px}
+button:focus-visible{outline:2px solid var(--wax);outline-offset:2px}
+button.wax{background:var(--wax);color:#fff;border-color:var(--wax);font-weight:600}
+button:disabled{opacity:.45;cursor:default}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;padding:10px max(16px,3vw);border-bottom:1px solid var(--line)}
+h1{font:700 26px/1 Cinzel,serif;margin:0;letter-spacing:.02em}
+.when{font-weight:600}
+.chip{display:inline-flex;align-items:center;gap:6px;font-weight:600}
+.dot{width:12px;height:12px;border-radius:50%;display:inline-block;flex:none}
+.res{display:flex;flex-wrap:wrap;gap:4px 14px;margin-left:auto;font-variant-numeric:tabular-nums;color:var(--mute);font-size:14px}
+.res b{color:var(--ink)}
+main{display:grid;grid-template-columns:minmax(0,1fr)}
+@media(min-width:1100px){main{grid-template-columns:minmax(0,1fr) 420px;height:calc(100vh - 58px)}.side{overflow:auto;border-left:1px solid var(--line)}.mapwrap{height:100%}}
+.mapbox{position:relative;background:var(--sea)}
+.mapwrap{overflow:auto;background:var(--sea);max-height:78vh}
+@media(min-width:1100px){.mapwrap{max-height:none}}
+.mapctl{position:absolute;right:10px;top:10px;z-index:3;display:flex;gap:6px}
+.mapctl button.sq{width:40px;padding:6px 0;font-size:18px;line-height:1}
+.mapctl button{min-height:36px;padding:6px 10px;font-size:13px;background:color-mix(in srgb,var(--bg) 88%,transparent)}
+#map{display:block;width:calc(100% * var(--z,1));min-width:calc(860px * var(--z,1));height:auto;touch-action:manipulation}
+#map text{paint-order:stroke;stroke:var(--land);stroke-width:3px;font:600 10.5px Inter,sans-serif;fill:var(--ink);pointer-events:none}
+#map text.sea{font:italic 13px Spectral,Georgia,serif;fill:var(--seaink);stroke:var(--sea)}
+#map text.ut{stroke:none;fill:#fff;font:700 10px Inter,sans-serif}
+.side{padding:0 0 90px}
+.tabs{display:flex;overflow-x:auto;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--bg);z-index:2}
+.tabs button{flex:1 0 auto;border:0;border-radius:0;border-bottom:3px solid transparent;background:none;padding:12px 10px;white-space:nowrap}
+.tabs button[aria-selected=true]{border-bottom-color:var(--wax);font-weight:600}
+.pane{padding:16px max(16px,3vw)}
+.pane h2{font:700 18px/1.2 Cinzel,serif;margin:20px 0 8px}
+.pane h2:first-child{margin-top:0}
+.sel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:14px}
+.sel p{margin:0 0 8px}
+.opts{display:flex;flex-wrap:wrap;gap:6px}
+.opts button{padding:8px 10px;min-height:40px;font-size:14px}
+.olist{list-style:none;margin:0;padding:0}
+.olist li{display:flex;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line);cursor:pointer}
+.olist li.on{font-weight:600}
+.olist small{color:var(--mute);margin-left:auto;text-align:right}
+.news{border-left:3px solid var(--wax);padding:4px 0 4px 12px;margin:0 0 14px}
+.news p{margin:2px 0}
+.intel{border-left:3px solid var(--seaink);padding:4px 0 4px 12px;margin:0 0 14px;font-size:14px}
+.bar{position:fixed;left:0;right:0;bottom:0;padding:10px 16px;background:var(--bg);border-top:1px solid var(--line);display:flex;gap:10px;align-items:center;z-index:5}
+.bar span{color:var(--mute);font-size:14px}
+.bar button{margin-left:auto}
+@media(min-width:1100px){.bar{left:auto;width:420px}}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+td,th{padding:7px 4px;border-bottom:1px solid var(--line);text-align:left;font-size:14px}
+th{font-weight:600;color:var(--mute)}
+td.n,th.n{text-align:right;white-space:nowrap}
+.tw{overflow-x:auto}
+.meter{height:8px;background:var(--line);border-radius:4px;overflow:hidden;margin-top:4px}
+.meter i{display:block;height:100%;background:var(--wax)}
+.pow{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:4px 10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+.pow .acts{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px}
+.pow .acts button{min-height:38px;padding:6px 10px;font-size:14px}
+.tag{font-size:13px;color:var(--mute)}
+.tag.pact{color:var(--wax);font-weight:600}
+.card{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+.card p{margin:0;font-size:13px;color:var(--mute);grid-column:1}
+.card button{grid-row:1/3;grid-column:2;min-height:40px;padding:6px 12px;font-size:14px}
+.card.done strong::after{content:" ✓";color:var(--wax)}
+.gz{margin:0 0 16px}
+.gz h3{font:700 15px Cinzel,serif;margin:0 0 4px;border-bottom:1px solid var(--line);padding-bottom:4px}
+.gz p{margin:4px 0}
+.note{font-size:13px;color:var(--mute)}
+.ov{position:fixed;inset:0;background:color-mix(in srgb,var(--bg) 94%,transparent);z-index:10;overflow:auto;padding:24px 16px}
+.ov .box{max-width:760px;margin:0 auto}
+.ov h2{font:700 clamp(30px,6vw,46px)/1.05 Cinzel,serif;margin:0 0 6px}
+.ov .dilemma{max-width:520px;margin:10vh auto 0;border:2px solid var(--wax);border-radius:12px;padding:22px;background:var(--bg)}
+.ov .dilemma h2{font-size:26px}
+.ov .dilemma .opts{flex-direction:column}
+.ov .dilemma .opts button{text-align:left;min-height:48px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px;margin-top:16px}
+.cards button{text-align:left;padding:14px;display:block;border-width:2px}
+.cards button strong{display:flex;align-items:center;gap:8px;font-size:16px;margin-bottom:4px}
+.cards button span{display:block;font-size:13px;color:var(--mute)}
+.menu-btn{margin-left:8px;min-height:38px;padding:6px 12px;font-size:14px}
+.seg{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 14px}
+.seg button{min-height:40px;padding:6px 12px;font-size:14px}
+.seg button[aria-pressed=true]{border-color:var(--wax);color:var(--wax);font-weight:600;border-width:2px}
+.label{font-weight:600;margin-top:14px}
+.rules h3{font:700 17px Cinzel,serif;margin:22px 0 6px}
+.rules p,.rules li{max-width:68ch}
+.chart{width:100%;height:auto;display:block;margin-top:6px}
+.chart text{font:11px Inter,sans-serif;fill:var(--mute)}
+.legend{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:13px;margin-top:4px}
+.mlist{display:flex;flex-direction:column;gap:8px;max-width:360px;margin-top:16px}
+.mlist button{text-align:left}
+@media(max-width:600px){h1{font-size:22px}.res{margin-left:0;width:100%}}
