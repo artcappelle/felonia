@@ -1,5 +1,5 @@
 // Panneaux de l'interface : onglets, fiches, écrans d'accueil, de fin, menu et règles.
-import { PW, PK, PROV, PIDS, ADJ, TECH, LAWS, COST, DIFF, RESN, adj1 } from "./data.js";
+import { PW, PK, PROV, PIDS, ADJ, TECH, LAWS, COST, DIFF, RESN, adj1, low } from "./data.js";
 import { G, unitAt, unitsOf, scOf, alive, popOf, has, allied, buildSpots } from "./state.js";
 import { threats } from "./engine.js";
 import { DILEMMAS } from "./events.js";
@@ -10,10 +10,22 @@ const dot = p => `<span class="dot" style="background:${PW[p].c}"></span>`;
 export function orderText(o) {
   const S = G.S;
   if (!o || o.t === "h") return "tient la position";
-  if (o.t === "m") return "→ " + PROV[o.to].n;
+  if (o.t === "m") { const v = unitAt(o.to); return (v && v.p !== S.me ? "attaque " : "avance vers ") + PROV[o.to].n; }
   const v = S.units.find(x => x.id === o.su);
   return "soutient " + (v ? PROV[v.at].n : "?") + (o.sto ? " → " + PROV[o.sto].n : " (tenir)");
 }
+
+/** Description claire d'une province visée par un déplacement. */
+export function moveLabel(to) {
+  const S = G.S, v = unitAt(to), o = S.owner[to], P = PROV[to];
+  const city = P.sc ? "ville clé" : "province", fel = q => allied(S.me, q) ? " · pacte en cours : ce serait une félonie !" : "";
+  if (v && v.p === S.me) return `→ ${P.n} : occupée par votre armée, qui doit partir ce tour`;
+  if (v) return `→ ${P.n} : attaque contre l'armée ${adj1(v.p)} (défense 1 + soutiens)${fel(v.p)}`;
+  if (o === S.me) return `→ ${P.n} : votre ${city}, libre`;
+  if (!o) return `→ ${P.n} : ${city} neutre, libre`;
+  return `→ ${P.n} : ${city} ${PW[o].d}, sans défense${fel(o)}`;
+}
+const toP = p => PW[p].s.replace(/^Le /, "au ").replace(/^La /, "à la ").replace(/^L'/, "à l'");
 
 function fiche(id) {
   const S = G.S, P = PROV[id], o = S.owner[id], u = unitAt(id);
@@ -39,12 +51,20 @@ export function paneOrdres(ui) {
   }
   const sel = ui.selU && S.units.find(u => u.id === ui.selU);
   if (sel) {
-    const L = sel.at, opts = [];
-    [...ADJ[L]].forEach(n => { const v = unitAt(n); if (v) opts.push(`<button data-sup="${v.id}|">Soutenir ${esc(PROV[n].n)} (tenir)</button>`); });
-    unitsOf(S.me).forEach(v => { if (v === sel) return; [...ADJ[v.at]].forEach(n => { if (n !== L && ADJ[L].has(n)) opts.push(`<button data-sup="${v.id}|${n}">Soutenir ${esc(PROV[v.at].n)} → ${esc(PROV[n].n)}</button>`); }); });
-    h += `<div class="sel"><p><strong>Armée à ${esc(PROV[L].n)}</strong> · ${esc(orderText(S.orders[sel.id]))}</p><p class="note">Touchez une province en surbrillance pour vous y déplacer.</p><div class="opts"><button data-hold="1">Tenir</button>${opts.join("")}</div></div>`;
+    const L = sel.at, sups = [];
+    [...ADJ[L]].forEach(n => { const v = unitAt(n); if (v) sups.push(`<button data-sup="${v.id}|">Aider l'armée de ${esc(PROV[n].n)} à tenir (+1 en défense)</button>`); });
+    unitsOf(S.me).forEach(v => { if (v === sel) return; [...ADJ[v.at]].forEach(n => { if (n !== L && ADJ[L].has(n)) sups.push(`<button data-sup="${v.id}|${n}">Aider ${esc(PROV[v.at].n)} → ${esc(PROV[n].n)} (+1 en attaque)</button>`); }); });
+    h += `<div class="sel"><p><strong>Votre armée à ${esc(PROV[L].n)}</strong> · ordre actuel : ${esc(orderText(S.orders[sel.id]))}</p>
+    <p class="label">1. Se déplacer ou attaquer</p><p class="note">Touchez une province en surbrillance sur la carte, ou choisissez ici :</p>
+    <div class="opts">${[...ADJ[L]].map(n => `<button data-move="${n}">${esc(moveLabel(n))}</button>`).join("")}</div>
+    <p class="label">2. Tenir</p><p class="note">L'armée reste et défend sa province avec une force de 1, plus ses soutiens.</p><div class="opts"><button data-hold="1">Tenir ${esc(PROV[L].n)}</button></div>
+    <p class="label">3. Soutenir</p><p class="note">L'armée ne bouge pas mais ajoute +1 à une armée voisine. Le soutien est annulé si cette armée est attaquée.</p><div class="opts">${sups.join("") || "<span class='note'>Aucun soutien possible d'ici.</span>"}</div>
+    <p style="margin-top:10px"><button data-desel="1">Fermer</button></p></div>`;
   } else if (ui.selP) h += fiche(ui.selP);
-  else h += `<p class="note">Touchez une de vos armées pour lui donner un ordre, ou n'importe quelle province pour voir sa fiche. Les ordres sont secrets et résolus en même temps que ceux des autres puissances. Les flèches de couleur montrent les mouvements du tour précédent.</p>`;
+  else {
+    const n = unitsOf(S.me).length, g = Object.keys(S.orders).length;
+    h += `<div class="sel"><p><strong>Votre tour, en trois étapes</strong></p><ol style="margin:0;padding-left:20px"><li>Touchez une de vos armées (cercle ${dot(S.me)} marqué A) sur la carte ou dans la liste ci-dessous.</li><li>Choisissez son ordre : se déplacer, tenir ou soutenir.</li><li>Quand c'est fini, touchez <strong>Valider le tour</strong> en bas. Une confirmation récapitule vos ordres.</li></ol><p class="note" style="margin-top:8px">${g} ordre(s) donné(s) sur ${n}. Une armée sans ordre tient sa position. Touchez une autre province pour voir sa fiche.</p></div>`;
+  }
   h += `<h2>Vos armées</h2><ul class="olist">${unitsOf(S.me).map(u => `<li data-pick="${u.id}" class="${u.id === ui.selU ? "on" : ""}">${dot(S.me)}${esc(PROV[u.at].n)}<small>${esc(orderText(S.orders[u.id]))}</small></li>`).join("")}</ul>`;
   if (Object.keys(S.orders).length) h += `<p><button data-clear="1">Effacer tous mes ordres</button></p>`;
   h += `<p class="note">Soutien : +1 à l'attaque ou à la défense, sauf si l'armée qui soutient est elle-même attaquée. À force égale, personne n'avance. Les villes clés (●) changent de main à l'automne.</p>`;
@@ -160,3 +180,48 @@ export function rulesScreen() {
   <h3>Événements</h3><p>L'histoire suit son cours (Entente cordiale, révolution russe, crises marocaines, guerres balkaniques…) et certains hivers vous imposent un choix.</p>
   <p><button class="wax" data-close="1">Retour</button></p></div>`;
 }
+
+export function reportScreen() {
+  const r = G.S.report, icon = ok => ok === true ? "✔" : ok === false ? "✘" : "•";
+  let h = `<div class="box"><h2>${esc(r.title)}</h2>`;
+  h += `<h3 class="rh">Vos armées</h3>${r.mine.length ? `<ul class="rep">${r.mine.map(m => `<li class="${m.ok === true ? "ok" : m.ok === false ? "ko" : ""}"><span>${icon(m.ok)}</span>${esc(m.t)}</li>`).join("")}</ul>` : "<p>Vous n'aviez plus d'armée.</p>"}`;
+  if (r.world.length) h += `<h3 class="rh">En Europe</h3>${r.world.map(l => `<p>${esc(l)}</p>`).join("")}`;
+  if (r.eco) {
+    const e = r.eco, d = (k, d0 = 0) => { const v = Math.round((e.to[k] - e.from[k]) * 10) / 10; return `${v >= 0 ? "+" : ""}${fmt(v, d0)}`; };
+    h += `<h3 class="rh">Bilan de l'hiver</h3><div class="tw"><table><tr><th>Ressource</th><th class="n">Avant</th><th class="n">Après</th><th class="n">Écart</th></tr>
+    <tr><td>Blé</td><td class="n">${e.from.b}</td><td class="n">${e.to.b}</td><td class="n">${d("b")}</td></tr>
+    <tr><td>Charbon</td><td class="n">${e.from.c}</td><td class="n">${e.to.c}</td><td class="n">${d("c")}</td></tr>
+    <tr><td>Argent</td><td class="n">${fmt(e.from.a, 1)}</td><td class="n">${fmt(e.to.a, 1)}</td><td class="n">${d("a", 1)}</td></tr>
+    <tr><td>Stabilité</td><td class="n">${e.from.st}</td><td class="n">${e.to.st}</td><td class="n">${d("st")}</td></tr></table></div>
+    <p class="note">Recettes : impôts ${fmt(e.tax, 1)}, commerce ${e.com}, blé récolté ${e.ble}, charbon extrait ${e.char}, brevets, banque et lois ${e.other >= 0 ? "+" : ""}${fmt(e.other, 1)}. Dépenses : ${e.units} armée(s) × (1 blé + 1 argent).${e.fam ? " Le blé a manqué : disette, stabilité en baisse et population en recul." : ""}</p>`;
+  }
+  if (r.winter.length) h += `<h3 class="rh">Nouvelles de l'hiver</h3>${r.winter.map(l => `<p>${esc(l)}</p>`).join("")}`;
+  if (r.next) h += `<p class="intel" style="margin-top:14px">${esc(r.next)}</p>`;
+  return h + `<p><button class="wax" data-closereport="1">Continuer</button></p></div>`;
+}
+
+export function confirmScreen(c) {
+  return `<div class="dilemma"><h2>${esc(c.title)}</h2>${c.body}<div class="opts" style="margin-top:14px"><button class="wax" data-ok="1">${esc(c.ok)}</button><button data-cancel="1">${esc(c.cancel || "Annuler")}</button></div></div>`;
+}
+
+/** Contenus des confirmations : titre, explication, bouton. */
+export const CONFIRM = {
+  turn() {
+    const S = G.S, us = unitsOf(S.me), idle = us.filter(u => !S.orders[u.id]);
+    let b = `<p>Vos ordres pour ${esc((S.season ? "l'automne " : "le printemps ") + S.year)} :</p><ul class="rep">${us.map(u => `<li><span>•</span>${esc(PROV[u.at].n)} : ${esc(orderText(S.orders[u.id]))}</li>`).join("") || "<li>Aucune armée.</li>"}</ul>`;
+    if (idle.length) b += `<p class="note">${idle.length} armée(s) sans ordre tiendront leur position.</p>`;
+    if (S.builds > 0) b += `<p class="note"><strong>Attention :</strong> vous pouvez encore lever ${S.builds} armée(s). Si vous validez maintenant, cette possibilité est perdue.</p>`;
+    if (S.offers.length) b += `<p class="note">Des propositions de pacte attendent votre réponse dans l'onglet Diplomatie.</p>`;
+    b += `<p class="note">Une fois validés, les ordres sont résolus en même temps que ceux des autres puissances. ${S.season ? "C'est l'automne : l'hiver suivra, avec le bilan économique." : ""}</p>`;
+    return { title: "Valider le tour ?", body: b, ok: "Confirmer et jouer le tour", cancel: "Revenir aux ordres" };
+  },
+  tech(k) { const t = TECH[k], R = G.S.res[G.S.me]; return { title: t.n, body: `<p>${esc(t.t)}</p><p>Coût : <strong>${t.c} argent</strong>. Il vous restera ${fmt(Math.max(0, R.a - t.c), 1)} argent. L'achat est définitif.</p>`, ok: `Acheter pour ${t.c} argent` }; },
+  law(k) { const l = LAWS[k], on = G.S.laws[k]; return { title: on ? `Abroger : ${l.n}` : `Voter : ${l.n}`, body: `<p>${esc(l.t)}</p><p class="note">${on ? "Les effets cessent dès l'hiver prochain." : `La loi entre en vigueur tout de suite, ses effets tombent chaque hiver.${k !== "propagande" ? " Son vote coûte 2 points de stabilité immédiatement." : ""}`}</p>`, ok: on ? "Abroger la loi" : "Voter la loi" }; },
+  build(i) { const R = G.S.res[G.S.me]; return { title: `Lever une armée à ${PROV[i].n}`, body: `<p>Coût : <strong>${COST.unit.c} charbon et ${COST.unit.a} argent</strong> (il vous restera ${R.c - COST.unit.c} charbon et ${fmt(R.a - COST.unit.a, 1)} argent).</p><p class="note">L'armée apparaît tout de suite et pourra recevoir un ordre dès ce tour. Elle coûtera ensuite 1 blé et 1 argent par an.</p>`, ok: "Lever l'armée" }; },
+  break(p) { return { title: `Dénoncer le pacte avec ${low(PW[p].s)} ?`, body: `<p>Vous rompez officiellement le pacte avant d'attaquer : ce n'est pas une félonie, mais cela coûte <strong>15 points de relation</strong> avec ${esc(low(PW[p].s))} et <strong>10 points de réputation</strong>.</p><p class="note">Attaquer sans dénoncer d'abord serait une félonie : −25 réputation et −8 relation avec toute l'Europe.</p>`, ok: "Dénoncer le pacte" }; },
+  gift(p) { const S = G.S; return { title: `Offrir 5 argent ${toP(p)} ?`, body: `<p>Relation actuelle : <strong>${S.rel[p]}</strong> / 100, elle passera à ${Math.min(100, S.rel[p] + 10)}.</p><p class="note">Une relation élevée fait accepter vos propositions de pacte.</p>`, ok: "Offrir 5 argent" }; },
+  prop(p) { const S = G.S, score = Math.round(S.rel[p] + (S.rep - 100) / 2), ok = score >= 55; return { title: `Proposer un pacte ${toP(p)} ?`, body: `<p>Un pacte de non-agression : chacun s'engage à ne pas attaquer l'autre.</p><p>${esc(PW[p].s)} accepte si <em>relation + (réputation − 100) ÷ 2</em> atteint 55. Ici : ${S.rel[p]} + (${S.rep} − 100) ÷ 2 = <strong>${score}</strong>, donc la proposition ${ok ? "<strong>sera acceptée</strong>" : "<strong>sera refusée</strong> (et la relation baissera de 3)"}.</p>`, ok: "Envoyer la proposition" }; },
+  yes(p) { return { title: `Accepter le pacte ${PW[p].d} ?`, body: `<p>Vous vous engagez à ne pas attaquer ${esc(low(PW[p].s))}, qui s'engage à faire de même. Relation +5.</p><p class="note">L'attaquer ensuite sans dénoncer le pacte serait une félonie.</p>`, ok: "Signer le pacte" }; },
+  no(p) { return { title: `Refuser le pacte ${PW[p].d} ?`, body: `<p>La relation baissera de 8 points.</p>`, ok: "Refuser" }; },
+  clear() { return { title: "Effacer tous vos ordres ?", body: `<p>Toutes vos armées reviendront à « tenir la position ».</p>`, ok: "Tout effacer" }; },
+};

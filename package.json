@@ -1,6 +1,6 @@
 {
   "name": "felonia",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "private": true,
   "description": "Félonia 1901 : jeu de grande stratégie diplomatique dans l'Europe de 1901.",
   "type": "module",

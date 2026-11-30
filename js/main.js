@@ -1,5 +1,5 @@
 // Point d'entrée : affichage, clics, sauvegarde.
-import { PW, ADJ, MAP } from "./data.js";
+import { PW, PROV, ADJ, MAP } from "./data.js";
 import { G, unitAt, unitsOf, scOf, popOf, saison } from "./state.js";
 import * as E from "./engine.js";
 import { drawMap } from "./map.js";
@@ -8,7 +8,7 @@ import { esc, fmt } from "./util.js";
 
 const SAVE_KEY = "felonia-save-v4";
 const $ = id => document.getElementById(id);
-const ui = { tab: "ordres", selU: null, selP: null, full: false, zoom: 1, overlay: null, opt: { diff: "normal", end: 1914 } };
+const ui = { tab: "ordres", selU: null, selP: null, full: false, zoom: 1, overlay: null, confirm: null, flash: "", opt: { diff: "normal", end: 1914 } };
 const PANES = { ordres: UI.paneOrdres, eco: UI.paneEco, etat: UI.paneEtat, diplo: UI.paneDiplo, gazette: UI.paneGaz, europe: UI.paneEurope };
 
 const save = () => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(G.S)); } catch (e) { /* stockage indisponible */ } };
@@ -17,8 +17,10 @@ $("map").setAttribute("viewBox", `0 0 ${MAP.W} ${MAP.H}`);
 function overlay() {
   const ov = $("ov"), S = G.S;
   let html = null;
-  if (ui.overlay === "rules") html = UI.rulesScreen();
+  if (ui.confirm) html = UI.confirmScreen(ui.confirm);
+  else if (ui.overlay === "rules") html = UI.rulesScreen();
   else if (!S) html = UI.startScreen(ui.opt);
+  else if (S.report) html = UI.reportScreen();
   else if (S.over) html = UI.endScreen();
   else if (ui.overlay === "menu" || ui.overlay === "menuNew") html = UI.menuScreen(ui.overlay === "menuNew");
   else if (S.pending) html = UI.dilemmaScreen();
@@ -38,13 +40,20 @@ function render() {
     .map(([k, v]) => `<span>${k} <b>${v}</b></span>`).join("");
   drawMap($("map"), ui);
   for (const t in PANES) $("t-" + t).setAttribute("aria-selected", t === ui.tab);
-  $("pane").innerHTML = PANES[ui.tab](ui);
+  $("pane").innerHTML = (ui.flash ? `<div class="intel"><strong>${esc(ui.flash)}</strong></div>` : "") + PANES[ui.tab](ui);
   const n = unitsOf(S.me).length, g = Object.keys(S.orders).length;
   $("barinfo").textContent = `${g} ordre(s) sur ${n} · les autres tiennent`;
-  $("go").disabled = !!(S.pending || S.over);
+  $("go").disabled = !!(S.pending || S.over || S.report);
   overlay();
   save();
 }
+
+function giveMove(sel, to) {
+  E.setOrder(sel.id, { t: "m", to });
+  ui.flash = `Ordre noté : ${PROV[sel.at].n} ${UI.orderText(G.S.orders[sel.id])}. Donnez les autres ordres puis touchez « Valider le tour ».`;
+  ui.selU = null;
+}
+const ask = (kind, arg, run) => { ui.confirm = { ...UI.CONFIRM[kind](arg), run }; render(); };
 
 $("map").addEventListener("click", e => {
   const S = G.S; if (!S || S.over) return;
@@ -52,7 +61,7 @@ $("map").addEventListener("click", e => {
   const loc = ug ? S.units.find(x => x.id == ug.dataset.u)?.at : pg?.dataset.p;
   if (!loc) return;
   const sel = ui.selU && S.units.find(u => u.id === ui.selU);
-  if (sel && loc !== sel.at && ADJ[sel.at].has(loc)) { E.setOrder(sel.id, { t: "m", to: loc }); ui.selU = null; render(); return; }
+  if (sel && loc !== sel.at && ADJ[sel.at].has(loc)) { giveMove(sel, loc); render(); return; }
   const u = unitAt(loc); ui.tab = "ordres";
   if (u && u.p === S.me) { ui.selU = u.id; ui.selP = null; } else { ui.selU = null; ui.selP = loc; }
   render();
@@ -70,30 +79,38 @@ document.addEventListener("click", e => {
   if (d.asknew) { ui.overlay = "menuNew"; render(); return; }
   if (b.id === "names") { ui.full = !ui.full; if (S) drawMap($("map"), ui); $("names").textContent = ui.full ? "Abréviations" : "Noms complets"; return; }
   if (b.id === "zin" || b.id === "zout") { ui.zoom = Math.max(1, Math.min(2.6, ui.zoom + (b.id === "zin" ? 0.4 : -0.4))); render(); return; }
+  if (d.ok && ui.confirm) { const run = ui.confirm.run; ui.confirm = null; run(); render(); return; }
+  if (d.cancel) { ui.confirm = null; render(); return; }
   if (!S) return;
-  if (b.getAttribute("role") === "tab") { ui.tab = b.id.slice(2); render(); return; }
+  if (d.closereport) { E.closeReport(); render(); return; }
+  if (b.getAttribute("role") === "tab") { ui.tab = b.id.slice(2); ui.flash = ""; render(); return; }
+  ui.flash = "";
   if (d.pick) { ui.selU = +d.pick; ui.selP = null; }
+  else if (d.desel) { ui.selU = null; }
   else if (d.ch) E.choose(d.ch);
-  else if (d.clear) { E.clearOrders(); ui.selU = null; if (ui.overlay) ui.overlay = null; }
-  else if (d.hold && ui.selU) { E.setOrder(ui.selU, { t: "h" }); ui.selU = null; }
-  else if (d.sup && ui.selU) { const [a, to] = d.sup.split("|"); E.setOrder(ui.selU, { t: "s", su: +a, sto: to || null }); ui.selU = null; }
-  else if (d.build) E.build(d.build);
-  else if (d.buy) E.buy(d.buy);
-  else if (d.sell) E.sell(d.sell);
-  else if (d.tech) E.research(d.tech);
-  else if (d.law) E.toggleLaw(d.law);
-  else if (d.prop) { const ok = E.propose(d.prop); S.last = [ok ? `${PW[d.prop].s} accepte le pacte.` : `${PW[d.prop].s} refuse votre proposition.`]; }
-  else if (d.yes) E.answer(d.yes, true);
-  else if (d.no) E.answer(d.no, false);
-  else if (d.break) E.breakPact(d.break);
-  else if (d.gift) E.gift(d.gift);
-  else if (b.id === "go") { E.endTurn(); Object.assign(ui, { selU: null, selP: null, tab: "ordres" }); window.scrollTo?.(0, 0); }
+  else if (d.move && ui.selU) giveMove(S.units.find(u => u.id === ui.selU), d.move);
+  else if (d.hold && ui.selU) { E.setOrder(ui.selU, { t: "h" }); ui.flash = `Ordre noté : ${PROV[S.units.find(u => u.id === ui.selU).at].n} tient la position.`; ui.selU = null; }
+  else if (d.sup && ui.selU) { const [a, to] = d.sup.split("|"); E.setOrder(ui.selU, { t: "s", su: +a, sto: to || null }); ui.flash = `Ordre noté : ${PROV[S.units.find(u => u.id === ui.selU).at].n} ${UI.orderText(S.orders[ui.selU])}.`; ui.selU = null; }
+  else if (d.clear) { ui.overlay = null; return ask("clear", null, () => { E.clearOrders(); ui.selU = null; ui.flash = "Tous vos ordres ont été effacés."; }); }
+  else if (d.build) return ask("build", d.build, () => { E.build(d.build); ui.flash = `Nouvelle armée levée à ${PROV[d.build].n}.`; });
+  else if (d.buy) { const pr = S.prices[d.buy], ok = S.res[S.me].a >= pr; E.buy(d.buy); ui.flash = ok ? `Acheté : 1 ${d.buy === "b" ? "blé" : "charbon"} pour ${pr.toFixed(2).replace(".", ",")} argent.` : "Pas assez d'argent."; }
+  else if (d.sell) { const ok = S.res[S.me][d.sell] >= 1; E.sell(d.sell); ui.flash = ok ? `Vendu : 1 ${d.sell === "b" ? "blé" : "charbon"}.` : "Rien à vendre."; }
+  else if (d.tech) return ask("tech", d.tech, () => { E.research(d.tech); ui.flash = "Technique acquise."; });
+  else if (d.law) return ask("law", d.law, () => { E.toggleLaw(d.law); });
+  else if (d.prop) return ask("prop", d.prop, () => { const ok = E.propose(d.prop); S.last = [ok ? `${PW[d.prop].s} accepte le pacte.` : `${PW[d.prop].s} refuse votre proposition.`]; ui.flash = S.last[0]; });
+  else if (d.yes) return ask("yes", d.yes, () => E.answer(d.yes, true));
+  else if (d.no) return ask("no", d.no, () => E.answer(d.no, false));
+  else if (d.break) return ask("break", d.break, () => E.breakPact(d.break));
+  else if (d.gift) return ask("gift", d.gift, () => E.gift(d.gift));
+  else if (b.id === "go") return ask("turn", null, () => { E.endTurn(); Object.assign(ui, { selU: null, selP: null, tab: "ordres" }); window.scrollTo?.(0, 0); });
   else return;
   render();
 });
 
 document.addEventListener("keydown", e => {
-  if (e.key === "Escape" && (ui.selU || ui.selP || ui.overlay)) { ui.selU = ui.selP = null; if (ui.overlay !== null && G.S && !G.S.over) ui.overlay = null; render(); }
+  if (e.key !== "Escape") return;
+  if (ui.confirm) ui.confirm = null; else { ui.selU = ui.selP = null; if (G.S && !G.S.over) ui.overlay = null; }
+  render();
 });
 
 function boot() {

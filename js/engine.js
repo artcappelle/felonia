@@ -86,24 +86,38 @@ export function resolve(O) {
   const atk = {}, hld = {};
   moves.forEach(m => atk[m.id] = 1 + sup(m.id, ord(m.id).to));
   U.forEach(u => { if (ord(u.id).t !== "m") hld[u.id] = 1 + sup(u.id, null) + (has(u.p, "mitrailleuse") && s.owner[u.at] === u.p ? 1 : 0); });
-  const st = {}; let ch = true, guard = 0;
+  const st = {}, why = {}; let ch = true, guard = 0;
+  const no = (id, w, a, d) => { st[id] = "no"; why[id] = { w, a, d }; };
   while (ch && guard++ < 80) {
     ch = false;
     for (const m of moves) {
       if (st[m.id]) continue;
       const t = ord(m.id).to, a = atk[m.id];
-      if (moves.some(r => r !== m && ord(r.id).to === t && atk[r.id] >= a)) { st[m.id] = "no"; ch = true; continue; }
+      const rival = moves.filter(r => r !== m && ord(r.id).to === t).reduce((mx, r) => Math.max(mx, atk[r.id]), 0);
+      if (rival >= a) { no(m.id, "rival", a, rival); ch = true; continue; }
       const occ = at[t];
       if (!occ) { st[m.id] = "ok"; ch = true; continue; }
       const oo = ord(occ.id);
-      if (oo.t !== "m") { const aa = a + (has(m.p, "artillerie") ? 1 : 0); st[m.id] = (occ.p !== m.p && aa > hld[occ.id]) ? "ok" : "no"; ch = true; continue; }
-      if (oo.to === m.at) { const b = atk[occ.id]; if (a > b && occ.p !== m.p) { st[m.id] = "ok"; st[occ.id] = "no"; } else st[m.id] = "no"; ch = true; continue; }
+      if (oo.t !== "m") {
+        const aa = a + (has(m.p, "artillerie") ? 1 : 0);
+        if (occ.p === m.p) no(m.id, "own", aa, 0);
+        else if (aa > hld[occ.id]) st[m.id] = "ok"; else no(m.id, "def", aa, hld[occ.id]);
+        ch = true; continue;
+      }
+      if (oo.to === m.at) {
+        const b = atk[occ.id];
+        if (a > b && occ.p !== m.p) { st[m.id] = "ok"; no(occ.id, "swap", b, a); } else no(m.id, "swap", a, b);
+        ch = true; continue;
+      }
       if (st[occ.id] === "ok") { st[m.id] = "ok"; ch = true; continue; }
-      if (st[occ.id] === "no") { st[m.id] = (occ.p !== m.p && a > 1) ? "ok" : "no"; ch = true; continue; }
+      if (st[occ.id] === "no") {
+        if (occ.p !== m.p && a > 1) st[m.id] = "ok"; else no(m.id, occ.p === m.p ? "own" : "stuck", a, 1);
+        ch = true; continue;
+      }
     }
   }
   moves.forEach(m => { if (!st[m.id]) st[m.id] = "ok"; }); // cycles de déplacements : tout le monde avance
-  const res = { moved: [], dis: [], fail: [] }, newAt = {};
+  const res = { moved: [], dis: [], fail: [], why, atk, hld, cut, orders: O }, newAt = {};
   U.forEach(u => {
     const o = ord(u.id), ok = o.t === "m" && st[u.id] === "ok";
     if (ok) res.moved.push({ u, from: u.at, to: o.to }); else if (o.t === "m") res.fail.push({ u, to: o.to });
@@ -155,7 +169,10 @@ export function endTurn() {
       }
     });
   });
+  const asked = {}; unitsOf(s.me).forEach(u => asked[u.id] = { ...O[u.id] });
+  const before = { units: s.units.map(u => ({ ...u })), season: (s.season ? "de l'automne " : "du printemps ") + s.year };
   const r = resolve(O);
+  s.report = buildReport(r, asked, before, notes);
   s.lastMoves = r.moved.map(m => ({ f: m.from, t: m.to, p: m.u.p, ok: 1 })).concat(r.fail.map(f => ({ f: f.u.at, t: f.to, p: f.u.p, ok: 0 })));
   r.dis.forEach(d => {
     const where = de(PROV[d.u.at].n);
@@ -166,8 +183,44 @@ export function endTurn() {
   r.fail.filter(f => f.u.p === s.me).forEach(f => notes.push(`Offensive repoussée : ${PROV[f.to].n}.`));
   s.last = notes.slice(0, 8); news(notes);
   s.orders = {}; s.builds = 0; s.turn++;
-  if (s.season === 1) { winter(); s.year++; s.season = 0; if (!s.over) snapshot(); } else s.season = 1;
+  if (s.season === 1) { winter(); s.year++; s.season = 0; if (!s.over) snapshot(); } else { s.season = 1; s.report.next = "Prochain tour : l'automne. Les villes clés occupées à la fin de l'automne changeront de main."; }
   if (!s.over) planBots();
+}
+
+const name = id => PROV[id].n;
+const FAIL = {
+  rival: (t, a, d) => `bloquée : une autre armée visait aussi ${t} avec une force égale ou supérieure (${d} contre vos ${a}). Personne n'y entre.`,
+  def: (t, a, d) => `la défense de ${t} était trop solide (${d} contre vos ${a}). Il faut être strictement plus fort : ajoutez un soutien.`,
+  own: (t) => `${t} est occupée par l'une de vos propres armées, qui n'a pas bougé.`,
+  swap: (t, a, d) => `face-à-face avec l'armée qui venait en sens inverse depuis ${t} (${d} contre vos ${a}).`,
+  stuck: (t) => `l'armée qui occupait ${t} n'a pas pu en partir.`,
+};
+/** Rapport lisible du tour pour le joueur : ses ordres, leur résultat et pourquoi. */
+function buildReport(r, asked, before, notes) {
+  const s = S(), me = s.me, mine = [];
+  before.units.filter(u => u.p === me).forEach(u => {
+    const ask = asked[u.id] || { t: "h" }, done = r.orders[u.id], from = name(u.at);
+    const dis = r.dis.find(d => d.u.id === u.id);
+    if (ask.t === "m") {
+      const mv = r.moved.find(m => m.u.id === u.id), w = r.why[u.id];
+      if (done.t !== "m") mine.push({ ok: false, t: `${from} → ${name(ask.to)} : ordre impossible, l'armée est restée sur place.` });
+      else if (mv) { const beat = r.dis.find(d => d.by.id === u.id); mine.push({ ok: true, t: `${from} → ${name(ask.to)} : réussi (force ${r.atk[u.id]})${beat ? `, l'armée ${adj1(beat.u.p)} est chassée` : ""}.` }); }
+      else mine.push({ ok: false, t: `${from} → ${name(ask.to)} : échec, ${w ? FAIL[w.w](name(ask.to), w.a, w.d) : "mouvement bloqué."}` });
+    } else if (ask.t === "s") {
+      const v = before.units.find(x => x.id === ask.su), tgt = ask.sto ? name(ask.sto) : v ? name(v.at) : "?";
+      if (done.t !== "s") mine.push({ ok: false, t: `${from} soutient ${v ? name(v.at) : "?"}${ask.sto ? " → " + tgt : ""} : soutien inutile, l'armée soutenue n'a pas fait ce mouvement.` });
+      else if (r.cut.has(u.id)) mine.push({ ok: false, t: `${from} soutient vers ${tgt} : soutien coupé, car ${from} a été attaquée.` });
+      else mine.push({ ok: true, t: `${from} soutient vers ${tgt} : +1 apporté.` });
+    } else {
+      const attacked = r.fail.some(f => f.to === u.at && f.u.p !== me);
+      if (dis) mine.push({ ok: false, t: `${from} : chassée par l'armée ${adj1(dis.by.p)} (force ${r.atk[dis.by.id]} contre ${r.hld[u.id]}), ${dis.to ? "repliée sur " + name(dis.to) : "détruite faute de retraite"}.` });
+      else if (attacked) mine.push({ ok: true, t: `${from} : attaquée, mais a tenu (défense ${r.hld[u.id]}).` });
+      else mine.push({ ok: null, t: `${from} : a tenu sa position.` });
+    }
+    if (ask.t !== "h" && dis) mine.push({ ok: false, t: `${from} : en plus, chassée par l'armée ${adj1(dis.by.p)}, ${dis.to ? "repliée sur " + name(dis.to) : "détruite"}.` });
+  });
+  const world = notes.filter(n => !/^(Avance réussie|Offensive repoussée)/.test(n));
+  return { title: `Résultats ${before.season}`, mine, world, eco: null, winter: [], next: "" };
 }
 
 function winter() {
@@ -181,13 +234,14 @@ function winter() {
     if (!alive(p)) return;
     const R = s.res[p], me = p === s.me, L = me ? s.laws : {};
     let tax = 0, fam = false, inc = 0;
+    const r0 = { ...R }, prod = { b: 0, c: 0, com: 0 };
     PIDS.forEach(i => {
       if (s.owner[i] !== p) return;
       const P = PROV[i];
       tax += s.pop[i] * PW[p].dev * 0.25;
-      if (P.res === "b") R.b += Math.round(P.amt * (has(p, "engrais") ? 1.5 : 1));
-      if (P.res === "c") R.c += P.amt + (has(p, "mines") ? 1 : 0);
-      if (P.res === "o") inc += P.amt * 2;
+      if (P.res === "b") { const q = Math.round(P.amt * (has(p, "engrais") ? 1.5 : 1)); R.b += q; prod.b += q; }
+      if (P.res === "c") { const q = P.amt + (has(p, "mines") ? 1 : 0); R.c += q; prod.c += q; }
+      if (P.res === "o") { inc += P.amt * 2; prod.com += P.amt * 2; }
     });
     inc += tax * (L.impots ? 1.4 : 1) + s.patents[p].length * 2 + (has(p, "banque") ? 4 : 0);
     R.a += me ? inc : inc * D.income;
@@ -206,6 +260,9 @@ function winter() {
       notes.push(`Mutinerie : une armée ${adj1(p)} se débande à ${PROV[u.at].n}.`);
     }
     R.st = clamp(R.st); R.a = Math.round(R.a * 10) / 10;
+    if (me && s.report) s.report.eco = { tax: Math.round(tax * (L.impots ? 1.4 : 1) * 10) / 10, com: prod.com, ble: prod.b, char: prod.c, units: need,
+      other: Math.round((s.patents[p].length * 2 + (has(p, "banque") ? 4 : 0) - (L.propagande ? 3 : 0)) * 10) / 10,
+      from: r0, to: { ...R }, fam };
     if (!me) {
       const t = rnd(Object.keys(TECH).filter(t => !has(p, t) && t !== "telegraphe"));
       if (t && R.a > TECH[t].c + 10 && Math.random() < 0.5) { R.a -= TECH[t].c; s.tech[p].push(t); notes.push(`${PW[p].s} adopte : ${low(TECH[t].n)}.`); }
@@ -244,6 +301,7 @@ function winter() {
   PK.forEach(p => { if (!s.res[p].dead && !alive(p)) { s.res[p].dead = true; notes.push(`${PW[p].s} disparaît de la carte.`); } });
   notes.push(...s.pendingNews); s.pendingNews = [];
   news(notes); s.last = (s.last || []).concat(notes).slice(-10);
+  if (s.report) { s.report.winter = notes; s.report.next = s.builds > 0 ? `Vous pouvez lever ${s.builds} nouvelle(s) armée(s) dans l'onglet Ordres avant de jouer le printemps.` : "Prochain tour : le printemps."; }
   if (alive(s.me) && Math.random() < 0.45) s.pending = dilemmaFor();
   const lead = PK.map(p => [p, scOf(p)]).sort((a, b) => b[1] - a[1]);
   if (!alive(s.me)) s.over = { win: false, why: "Votre puissance a été rayée de la carte." };
@@ -259,6 +317,7 @@ export function choose(opt) {
   R.st = clamp(R.st); R.a = Math.max(0, Math.round(R.a * 10) / 10); s.pending = null; s.last = [txt]; news([txt]);
 }
 export function setOrder(unitId, o) { S().orders[unitId] = o; }
+export function closeReport() { S().report = null; }
 export function clearOrders() { S().orders = {}; }
 export function buy(k) { const s = S(), R = s.res[s.me], pr = s.prices[k] * (s.laws.libre ? 0.95 : 1); if (R.a < pr) return; R.a = Math.round((R.a - pr) * 10) / 10; R[k] += 1; s.prices[k] = Math.round(s.prices[k] * 108) / 100; }
 export function sell(k) { const s = S(), R = s.res[s.me]; if (R[k] < 1) return; R[k] -= 1; R.a = Math.round((R.a + s.prices[k] * (s.laws.libre ? 1 : 0.9)) * 10) / 10; s.prices[k] = Math.round(s.prices[k] * 94) / 100; }

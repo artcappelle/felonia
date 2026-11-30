@@ -15,6 +15,8 @@ Le jeu tourne entièrement dans le navigateur, sur ordinateur comme sur téléph
 - **Lois** (conscription, impôts, propagande, libre-échange) et **sciences** (engrais, chemins de fer, mitrailleuse, télégraphe…).
 - **Diplomatie** : pactes de non-agression, réputation, cadeaux, propositions de l'ordinateur, et félonies.
 - **Événements historiques** de 1901 à 1917 et **dilemmes** à trancher certains hivers.
+- **Confirmation** avant chaque tour et chaque action importante, avec le coût et l'effet expliqués.
+- **Rapport détaillé après chaque tour** : le résultat de chaque ordre et sa raison (forces comparées, soutien coupé…), le bilan de l'hiver ligne par ligne, les nouvelles d'Europe.
 - **Trois niveaux de difficulté**, partie courte (1914) ou longue (1918).
 
 Les règles complètes sont dans le jeu (menu → Règles du jeu).
