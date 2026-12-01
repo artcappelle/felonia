@@ -1,0 +1,26 @@
+body.admin main.adm{display:block;max-width:1240px;margin:0 auto;padding:20px max(16px,3vw) 60px;height:auto}
+.adm h2{font:700 22px/1.2 Cinzel,serif;margin:28px 0 10px}
+.adm h2:first-child{margin-top:4px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(128px,1fr));gap:10px}
+.tile{border:1px solid var(--line);border-radius:10px;padding:12px 14px;background:var(--panel)}
+.tile b{display:block;font:700 clamp(26px,4vw,34px)/1.1 Inter,sans-serif;font-variant-numeric:tabular-nums}
+.tile span{font-size:13px;color:var(--mute)}
+.tile.hi{border-color:var(--wax);background:var(--bg)}
+.tile.hi b{color:var(--wax)}
+.bars{display:grid;grid-template-columns:repeat(14,minmax(0,1fr));gap:6px;align-items:end;height:170px;border-bottom:1px solid var(--line);padding-top:10px}
+.bars .col{display:flex;flex-direction:column;justify-content:flex-end;align-items:stretch;height:100%;gap:2px;position:relative}
+.bars .g{background:var(--wax);border-radius:3px 3px 0 0;min-height:1px}
+.bars .i{background:var(--seaink);border-radius:3px 3px 0 0;min-height:1px}
+.bars .v{font-size:11px;text-align:center;color:var(--mute);font-variant-numeric:tabular-nums}
+.days{display:grid;grid-template-columns:repeat(14,minmax(0,1fr));gap:6px;font-size:11px;color:var(--mute);text-align:center;margin-top:4px}
+.key{display:flex;gap:14px;font-size:13px;margin-top:8px;color:var(--mute)}
+.key i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px}
+@media(max-width:800px){.two{grid-template-columns:minmax(0,1fr)}}
+.wbar{height:8px;background:var(--line);border-radius:4px;overflow:hidden;min-width:60px}
+.wbar i{display:block;height:100%;background:var(--wax)}
+.tag-r{font-size:12px;padding:2px 8px;border-radius:10px;border:1px solid var(--line);white-space:nowrap}
+.tag-r.victoire{border-color:#2e7d43;color:#2e7d43}
+.tag-r.defaite{border-color:var(--wax);color:var(--wax)}
+.toolbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:6px;color:var(--mute);font-size:13px}
+.toolbar input{font:15px Inter,sans-serif;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);min-height:40px;min-width:220px}

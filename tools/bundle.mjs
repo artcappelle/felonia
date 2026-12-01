@@ -6,7 +6,9 @@ import { fileURLToPath } from "url";
 import { build } from "esbuild";
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
-const out = await build({ entryPoints: [path.join(ROOT, "js/main.js")], bundle: true, format: "iife", minify: true, write: false });
+const out = await build({ entryPoints: [path.join(ROOT, "js/main.js")], bundle: true, format: "iife", minify: true, write: false,
+  // Version autonome : pas de comptes en ligne (le SDK Supabase n'est pas inclus).
+  external: ["https://*"], banner: { js: "globalThis.FELONIA_NO_CLOUD=true;" } });
 const js = out.outputFiles[0].text.replace(/<\/script/g, "<\\/script");
 const css = fs.readFileSync(path.join(ROOT, "css/style.css"), "utf8");
 let html = fs.readFileSync(path.join(ROOT, "index.html"), "utf8")

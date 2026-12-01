@@ -21,6 +21,18 @@ Le jeu tourne entièrement dans le navigateur, sur ordinateur comme sur téléph
 
 Les règles complètes sont dans le jeu (menu → Règles du jeu).
 
+## Comptes joueurs et espace admin (facultatif)
+
+Sans configuration, le jeu fonctionne sans compte (sauvegarde dans le navigateur). Pour activer les comptes, la sauvegarde en ligne, le classement et l'espace admin (`admin.html`) :
+
+1. Créer un projet gratuit sur [supabase.com](https://supabase.com) (région Europe).
+2. Dans **SQL Editor**, coller et exécuter `supabase/schema.sql`.
+3. Dans **Project Settings → API**, copier **Project URL** et la clé **anon public** dans `js/config.js`.
+4. Dans **Authentication → URL Configuration**, mettre `https://artcappelle.github.io/felonia/` comme **Site URL**.
+5. Créer son compte dans le jeu, puis le passer administrateur avec la dernière ligne de `supabase/schema.sql`.
+
+La sécurité repose sur les règles de la base (chaque joueur ne lit et n'écrit que ses données ; seules les fonctions admin voient tout, et uniquement pour un compte administrateur). La clé `service_role` ne doit jamais être mise dans le site.
+
 ## Organisation du code
 
 ```
@@ -35,6 +47,11 @@ js/events.js            événements historiques, aléatoires et dilemmes
 js/map.js               dessin de la carte (SVG)
 js/ui.js                panneaux et écrans
 js/main.js              point d'entrée, clics, sauvegarde
+js/config.js            adresse et clé publique Supabase
+js/cloud.js             comptes, sauvegarde en ligne, suivi des parties
+js/account-ui.js        écran Compte et classement
+admin.html, js/admin.js espace admin
+supabase/schema.sql     tables, règles de sécurité et fonctions admin
 sw.js                   jeu hors ligne
 tools/build-map.mjs     génère la carte à partir des frontières de 1900
 tools/simulate.mjs      simule des parties complètes pour tester les règles

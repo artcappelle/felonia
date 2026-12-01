@@ -112,3 +112,12 @@ td.n,th.n{text-align:right;white-space:nowrap}
 @media(min-width:1100px){#sheet{display:none}}
 @media(max-width:1099px){.mapwrap{max-height:62vh}}
 @media(max-width:600px){.res{font-size:13px;gap:2px 10px}header{padding:8px 12px;gap:4px 12px}.menu-btn{min-height:34px}}
+.fld{display:block;font-weight:600;margin:10px 0;max-width:420px}
+.fld input{display:block;width:100%;margin-top:4px;font:16px Inter,sans-serif;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);min-height:44px}
+.fld input:focus{outline:2px solid var(--wax);outline-offset:1px}
+.err{color:var(--wax);font-weight:600}
+.ok{color:#2e7d43;font-weight:600}
+a.btn{display:inline-flex;align-items:center;min-height:40px;padding:8px 12px;border-radius:8px;text-decoration:none;font-size:14px;color:var(--ink);border:1px solid var(--line)}
+a.btn.wax{background:var(--wax);color:#fff}
+button.link{border:0;background:none;padding:0;min-height:0;color:var(--wax);text-decoration:underline;font:inherit}
+.acct .opts{margin:8px 0}

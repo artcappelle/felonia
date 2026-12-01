@@ -145,9 +145,9 @@ export function paneEurope() {
   <h2>Pactes en vigueur</h2><p>${pacts.length ? pacts.map(esc).join("<br>") : "Aucun."}</p>`;
 }
 
-export function startScreen(opt) {
+export function startScreen(opt, extra = "") {
   const seg = (name, list, cur) => `<div class="seg">${list.map(([k, n]) => `<button data-opt="${name}:${k}" aria-pressed="${k === cur}">${esc(n)}</button>`).join("")}</div>`;
-  return `<div class="box"><h2>Félonia</h2><p>Europe, printemps 1901. Sept grandes puissances, trente-quatre villes clés. Il en faut 18 pour dominer le continent. Négociez, signez, trahissez.</p>
+  return `<div class="box"><h2>Félonia</h2><p>Europe, printemps 1901. Sept grandes puissances, trente-quatre villes clés. Il en faut 18 pour dominer le continent. Négociez, signez, trahissez.</p>${extra}
   <div class="label">Difficulté</div>${seg("diff", Object.entries(DIFF).map(([k, d]) => [k, d.n]), opt.diff)}
   <div class="label">Durée</div>${seg("end", [["1914", "Courte : jusqu'en 1914"], ["1918", "Longue : jusqu'en 1918"]], String(opt.end))}
   <div class="label">Choisissez votre puissance</div>
