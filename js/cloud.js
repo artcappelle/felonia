@@ -2,7 +2,7 @@
 // Si Supabase n'est pas configuré ou injoignable, le jeu reste jouable sans compte.
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from "./config.js";
 
-const SDK = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm";
+const SDK = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/+esm";
 let sb = null;
 export const cloud = { enabled: false, ready: false, user: null, profile: null, error: "" };
 const listeners = new Set();
